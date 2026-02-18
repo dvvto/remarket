@@ -1,0 +1,6 @@
+services:
+    gateway:
+        build: .
+        image: remarket/gateway
+        ports:
+            - "8000:8000"

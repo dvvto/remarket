@@ -1,0 +1,382 @@
+specification {
+    element actor {
+        style {
+            shape person
+        }
+    }
+    element system
+    element service
+    element database
+    element queue
+    element external
+
+    relationship async {
+        color amber
+        line dotted
+        head diamond
+    }
+}
+
+model {
+    // Actors
+    customer = actor 'Покупатель' {
+        description 'Конечный пользователь, совершающий покупки'
+        style {
+            color muted
+        }
+    }
+
+    seller = actor 'Продавец' {
+        description 'Партнёр, размещающий товары'
+        style {
+            color muted
+        }
+    }
+
+    // External Systems
+    paymentGateway = external 'Платёжный шлюз' {
+        description 'Внешний провайдер платежей'
+    }
+
+    emailProvider = external 'Email/SMS провайдер' {
+        description 'Сервис отправки уведомлений'
+    }
+
+    // Core System
+    marketplace = system 'Marketplace Platform' {
+        description 'Основная платформа маркетплейса'
+
+        // ==================== API Gateway ====================
+        apiGateway = service 'API Gateway' {
+            description 'Единая точка входа'
+            style {
+                shape rectangle
+                color red
+            }
+        }
+
+        // ==================== FRONTEND SERVICES ====================
+        webApp = service 'Web Application' {
+            description 'SPA для покупателей и продавцов'
+            style {
+                shape browser
+                color blue
+            }
+        }
+
+        // ==================== USER MANAGEMENT SERVICE ====================
+        userService = service 'User Service' {
+            description 'Управление пользователями, аутентификация, авторизация'
+            style {
+                shape rectangle
+                color green
+            }
+        }
+
+        userDb = database 'PostgreSQL' {
+            description 'User profiles, auth data'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== PRODUCT CATALOG SERVICE ====================
+        catalogService = service 'Catalog Service' {
+            description 'Управление товарным каталогом, категориями, атрибутами'
+            style {
+                shape rectangle
+                color green
+            }
+        }
+
+        catalogDb = database 'PostgreSQL' {
+            description 'Products, categories, inventory'
+            style {
+                shape cylinder
+            }
+        }
+
+        searchEngine = database 'Elasticsearch' {
+            description 'Поисковый индекс товаров'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== RECOMMENDATION SERVICE ====================
+        recommendationService = service 'Recommendation Service' {
+            description 'ML-сервис персонализированных рекомендаций'
+            style {
+                shape rectangle
+                color indigo
+            }
+        }
+
+        mlStorage = database 'Redis + S3' {
+            description 'Feature store, model artifacts'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== ORDER SERVICE ====================
+        orderService = service 'Order Service' {
+            description 'Управление жизненным циклом заказов'
+            style {
+                shape rectangle
+                color green
+            }
+        }
+
+        orderDb = database 'PostgreSQL' {
+            description 'Orders, order items, cart'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== PAYMENT SERVICE ====================
+        paymentService = service 'Payment Service' {
+            description 'Расчёты, учёт платежей, инвойсы'
+            style {
+                shape rectangle
+                color green
+            }
+        }
+
+        paymentDb = database 'PostgreSQL' {
+            description 'Transactions, invoices, balances'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== NOTIFICATION SERVICE ====================
+        notificationService = service 'Notification Service' {
+            description 'Отправка уведомлений, шаблоны, предпочтения'
+            style {
+                shape rectangle
+                color green
+            }
+        }
+
+        notificationDb = database 'PostgreSQL' {
+            description 'Templates, preferences, history'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== ANALYTICS SERVICE ====================
+        analyticsService = service 'Analytics Service' {
+            description 'Сбор событий, агрегация метрик'
+            style {
+                shape rectangle
+                color gray
+            }
+        }
+
+        analyticsDb = database 'ClickHouse' {
+            description 'Events, metrics, reports'
+            style {
+                shape cylinder
+            }
+        }
+
+        // ==================== MESSAGE BROKER ====================
+        eventBus = queue 'Apache Kafka' {
+            description 'Event bus для асинхронной коммуникации'
+            style {
+                shape queue
+                color amber
+            }
+        }
+    }
+
+    // ==================== RELATIONSHIPS ====================
+
+    // Users to Frontend
+    customer -> marketplace.webApp 'Использует'
+    seller -> marketplace.webApp 'Использует'
+
+    // Frontend to API Gateway
+    marketplace.webApp -> marketplace.apiGateway 'REST/GraphQL'
+
+    // API Gateway to Services
+    marketplace.apiGateway -> marketplace.userService 'Auth, Profile'
+    marketplace.apiGateway -> marketplace.catalogService 'Products, Search'
+    marketplace.apiGateway -> marketplace.recommendationService 'Recommendations'
+    marketplace.apiGateway -> marketplace.orderService 'Orders, Cart'
+    marketplace.apiGateway -> marketplace.paymentService 'Payments'
+    marketplace.apiGateway -> marketplace.notificationService 'Preferences'
+
+    // Services to Databases
+    marketplace.userService -> marketplace.userDb 'SQL'
+    marketplace.catalogService -> marketplace.catalogDb 'SQL'
+    marketplace.catalogService -> marketplace.searchEngine 'Index'
+    marketplace.recommendationService -> marketplace.mlStorage 'Read/Write'
+    marketplace.orderService -> marketplace.orderDb 'SQL'
+    marketplace.paymentService -> marketplace.paymentDb 'SQL'
+    marketplace.notificationService -> marketplace.notificationDb 'SQL'
+    marketplace.analyticsService -> marketplace.analyticsDb 'Insert'
+
+    // Async Communication via Event Bus
+    marketplace.orderService -> marketplace.eventBus 'OrderCreated, OrderStatusChanged' 
+    marketplace.paymentService -> marketplace.eventBus 'PaymentProcessed, PaymentFailed' 
+    marketplace.catalogService -> marketplace.eventBus 'ProductUpdated, StockChanged' 
+    marketplace.userService -> marketplace.eventBus 'UserRegistered, ProfileUpdated' 
+
+    // Consumers from Event Bus
+    marketplace.eventBus -[async]-> marketplace.notificationService 'Consume events'
+    marketplace.eventBus -[async]-> marketplace.recommendationService 'Consume interactions'
+    marketplace.eventBus -[async]-> marketplace.analyticsService 'Consume all events'
+    marketplace.eventBus -[async]-> marketplace.catalogService 'Consume stock reservations'
+
+    // External Integrations
+    marketplace.paymentService -> paymentGateway 'Process payment'
+    marketplace.notificationService -> emailProvider 'Send email/SMS'
+
+    // Direct Service-to-Service
+    marketplace.orderService -> marketplace.catalogService 'Check stock, Reserve'
+    marketplace.orderService -> marketplace.paymentService 'Create payment'
+    marketplace.recommendationService -> marketplace.catalogService 'Fetch product data'
+}
+
+views {
+    view index {
+        title 'Контекстная диаграмма (C4 Level 1)'
+
+        include *
+
+        style marketplace {
+            border solid
+        }
+    }
+
+    view containers {
+        title 'Контейнеры (C4 Level 2)'
+
+        include
+            customer,
+            seller,
+            marketplace.webApp,
+            marketplace.apiGateway,
+            marketplace.userService,
+            marketplace.catalogService,
+            marketplace.recommendationService,
+            marketplace.orderService,
+            marketplace.paymentService,
+            marketplace.notificationService,
+            marketplace.analyticsService,
+            marketplace.eventBus,
+            paymentGateway,
+            emailProvider
+    }
+
+    view userDomain {
+        title 'Домен: Управление пользователями'
+
+        include
+            marketplace.userService,
+            marketplace.userDb,
+            marketplace.apiGateway,
+            marketplace.eventBus,
+            customer,
+            seller
+    }
+
+    view catalogDomain {
+        title 'Домен: Товарный каталог'
+
+        include
+            marketplace.catalogService,
+            marketplace.catalogDb,
+            marketplace.searchEngine,
+            marketplace.apiGateway,
+            marketplace.eventBus,
+            seller
+    }
+
+    view recommendationDomain {
+        title 'Домен: Персонализация'
+
+        include
+            marketplace.recommendationService,
+            marketplace.mlStorage,
+            marketplace.apiGateway,
+            marketplace.eventBus,
+            marketplace.catalogService,
+            marketplace.analyticsService,
+            customer
+    }
+
+    view orderDomain {
+        title 'Домен: Управление заказами'
+
+        include
+            marketplace.orderService,
+            marketplace.orderDb,
+            marketplace.apiGateway,
+            marketplace.eventBus,
+            marketplace.catalogService,
+            marketplace.paymentService,
+            customer,
+            seller
+    }
+
+    view paymentDomain {
+        title 'Домен: Платежи'
+
+        include
+            marketplace.paymentService,
+            marketplace.paymentDb,
+            marketplace.apiGateway,
+            marketplace.eventBus,
+            paymentGateway,
+    }
+
+    view notificationDomain {
+        title 'Домен: Уведомления'
+
+        include
+            marketplace.notificationService,
+            marketplace.notificationDb,
+            marketplace.eventBus,
+            emailProvider
+    }
+
+    view asyncCommunication {
+        title 'Асинхронные взаимодействия (Event-Driven)'
+
+        include
+            marketplace.eventBus,
+            marketplace.orderService,
+            marketplace.paymentService,
+            marketplace.catalogService,
+            marketplace.userService,
+            marketplace.notificationService,
+            marketplace.recommendationService,
+            marketplace.analyticsService
+    }
+
+    view dataOwnership {
+        title 'Владение данными по сервисам'
+
+        include
+            marketplace.userService,
+            marketplace.userDb,
+            marketplace.catalogService,
+            marketplace.catalogDb,
+            marketplace.searchEngine,
+            marketplace.recommendationService,
+            marketplace.mlStorage,
+            marketplace.orderService,
+            marketplace.orderDb,
+            marketplace.paymentService,
+            marketplace.paymentDb,
+            marketplace.notificationService,
+            marketplace.notificationDb,
+            marketplace.analyticsService,
+            marketplace.analyticsDb
+    }
+}
