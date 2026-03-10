@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from uuid import UUID
 from datetime import timezone
 
-from app.database import get_session, init_db, Product, ProductStatusEnum
+from app.database import get_session, Product, ProductStatusEnum
 from app.generated.models import (
     ProductCreate,
     ProductUpdate,
@@ -17,19 +17,10 @@ from app.generated.models import (
 )
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup
-    await init_db()
-    yield
-    # Shutdown
-
-
 app = FastAPI(
     title="Product Catalog API",
     description="API для управления товарами в маркетплейсе",
-    version="1.0.0",
-    lifespan=lifespan
+    version="1.0.0"
 )
 
 
@@ -45,7 +36,7 @@ def db_product_to_response(db_product: Product) -> ProductResponse:
         updated_at = updated_at.replace(tzinfo=timezone.utc)
     
     return ProductResponse(
-        id=UUID(db_product.id),
+        id=db_product.id if isinstance(db_product.id, UUID) else UUID(str(db_product.id)),
         name=db_product.name,
         description=db_product.description,
         price=db_product.price,
